@@ -28,6 +28,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #menu p{margin:10px 0 0;font-weight:600;white-space:pre-line}
 #acts{width:100%;max-width:340px;display:grid;gap:10px;pointer-events:auto}
 #acts .go{background:var(--red);color:#fff;font-size:18px;min-height:54px}
+#lv{display:flex;background:#fff8f2;border-radius:8px;padding:4px;gap:4px}#lv button{flex:1;background:none}#lv button[aria-pressed=true]{background:var(--ink);color:#fff}
 #acts small{font-size:14px;color:#fff;background:#10314ad9;border-radius:8px;padding:8px 12px}
 </style>
 </head>
@@ -42,7 +43,7 @@ window.onerror=function(m,u,l){oops('运行出错：'+m+'（第 '+l+' 行）')};
 <div id="level" hidden><div id="dot"></div></div>
 <div id="toast" role="status"></div>
 <div id="menu"><div><h1 id="ttl">云端钢球</h1><p id="msg">控制钢球滑下高空窄轨，别掉进云海</p></div>
-<div id="acts"><button class="go" id="tilt">体感开始</button><button id="touch">触屏 / 键盘开始</button>
+<div id="acts"><div id="lv" role="group" aria-label="难度"><button data-l="easy">简单</button><button data-l="mid">普通</button><button data-l="hard">困难</button></div><button class="go" id="tilt">体感开始</button><button id="touch">触屏 / 键盘开始</button>
 <small id="tip">左右倾斜转向，前倾加速，后仰刹车。触屏时按住屏幕拖动，键盘用方向键。</small></div></div>
 <script>
 {
@@ -52,12 +53,20 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 赛道生成：每米一个节点 ---------- */
 const R=.5,G=20;
+/* 难度参数：w 轨宽倍率，min 最窄半宽，bend 弯度，ramp 变难所需米数，open 断口/移动障碍出现米数，gap 断口长度
+   acc 转向力，lat 横向阻力，fol 自动跟弯，cen 松手回中，edge 边缘回推，thr 前后加速，drag 前进阻力，tilt 满舵倾角，curve 手感曲线 */
+const LV={
+  easy:{w:1.4,min:2.3,bend:.6,ramp:4000,open:260,gap:2,acc:13,lat:2,fol:.65,cen:0,edge:8,thr:4,drag:.46,tilt:26,curve:.55,balls:5,bump:1.25},
+  mid:{w:1.18,min:1.6,bend:.8,ramp:2600,open:180,gap:3,acc:14,lat:1.4,fol:.5,cen:0,edge:5,thr:5,drag:.33,tilt:23,curve:.35,balls:4,bump:1.4},
+  hard:{w:1,min:0,bend:1,ramp:1600,open:110,gap:4,acc:15,lat:.55,fol:0,cen:0,edge:0,thr:6.5,drag:.24,tilt:20,curve:0,balls:3,bump:1.6}};
+let lv='easy';try{lv=LV[localStorage.getItem('steelball-level')]?localStorage.getItem('steelball-level'):'easy'}catch{}
+let D=LV[lv];const bestKey=()=>lv=='hard'?'steelball-best':'steelball-best-'+lv;
 let X,Y,W,B,H,obs,coins,gates,spires,cur,nextGate,seed;
 const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 function add(n,o={}){
   for(let k=0;k<n;k++){
     const i=X.length,ps=cur.sx;
-    cur.sx+=((o.tx??0)-cur.sx)*.07;cur.sy+=((o.ty??-.25)-cur.sy)*(o.q||.1);cur.w+=((o.w??2.6)-cur.w)*.14;
+    cur.sx+=((o.tx??0)*D.bend-cur.sx)*.07;cur.sy+=((o.ty??-.25)-cur.sy)*(o.q||.1);cur.w+=(Math.max(D.min,(o.w??2.6)*D.w)-cur.w)*.14;
     cur.b+=(clamp(-(cur.sx-ps)*16,-.4,.4)-cur.b)*.15;
     cur.x+=cur.sx;cur.y+=cur.sy;
     X.push(cur.x);Y.push(cur.y);W.push(cur.w);B.push(cur.b);H.push(!!o.hole);
@@ -73,13 +82,13 @@ function reset(){
 }
 function extend(to){
   while(X.length<to){
-    const d=Math.min(1,X.length/1600),z=X.length,s=rnd()<.5?-1:1;
+    const d=Math.min(1,X.length/D.ramp),z=X.length,s=rnd()<.5?-1:1;
     if(z>=nextGate){add(20,{w:3});gates.push(z+8);nextGate=z+130;continue}
-    const t=rnd()*(z<110?3:7)|0;
+    const t=rnd()*(z<D.open?3:7)|0;
     if(t==0){const a=.3+.35*d;add(22,{tx:s*a,w:2.6-d*.6});add(26,{tx:-s*a,w:2.6-d*.7});add(14);for(let i=6;i<44;i+=6)coin(z+i,s*.6)}
     else if(t==1){add(30,{w:1.5-d*.5});for(let i=10;i<28;i+=5)coin(z+i);add(8)}
     else if(t==2){add(44,{w:3});for(let i=0;i<3+d*2;i++){const p=z+12+i*(9-d*2),e=(i%2?1:-1)*s;obs.push({z:p,d:e*1.1,r:.45,a:0,f:0,p:0});coin(p,-e*1.3)}}
-    else if(t==3){add(12,{w:2.4});add(9,{ty:.12,q:.2,w:2.4});cur.sy=-.24;const g=4+d*2|0;coin(X.length+g/2|0);add(g,{hole:true});add(18,{w:3})}
+    else if(t==3){add(12,{w:2.4});add(9,{ty:.12,q:.2,w:2.4});cur.sy=-.24;const g=D.gap+d*2|0;coin(X.length+g/2|0);add(g,{hole:true});add(18,{w:3})}
     else if(t==4){add(40,{w:3});for(let i=0;i<2+d*2;i++)obs.push({z:z+14+i*8,d:0,r:.6,a:1.7,f:1.1+d,p:i*1.7});coin(z+18);coin(z+26)}
     else if(t==5){add(18,{ty:-.55-d*.15});add(20,{ty:-.12,w:2.4});for(let i=4;i<30;i+=5)coin(z+i)}
     else{add(40,{tx:s*(.45+.25*d),w:2-d*.5});add(12);for(let i=8;i<40;i+=6)coin(z+i,s*-.4)}
@@ -94,9 +103,9 @@ function surf(x,z){ // 轨面高度与坡度
 /* ---------- 物理 ---------- */
 const ball={},rot=new Float32Array(9);
 let mode='title',time=0,lives=3,gold=0,best=0,cp=6,ix=0,iy=0,far=0,air=0,dead=0;
-try{best=+localStorage.getItem('steelball-best')||0}catch{}
+try{best=+localStorage.getItem(bestKey())||0}catch{}
 function place(z){const x=at(X,z);Object.assign(ball,{x,z,y:at(Y,z)+R+1.5,vx:(at(X,z+1)-x)*7,vy:0,vz:7});dead=0}
-function start0(){reset();lives=3;gold=0;cp=6;far=6;rot.set([1,0,0,0,1,0,0,0,1]);place(6);snapCam()}
+function start0(){reset();lives=D.balls;gold=0;cp=6;far=6;rot.set([1,0,0,0,1,0,0,0,1]);place(6);snapCam()}
 function spin(ax,az,a){const l=Math.hypot(ax,az)||1;ax/=l;az/=l;const c=Math.cos(a),s=Math.sin(a),t=1-c,
   m=[t*ax*ax+c,az*s,t*ax*az,-az*s,c,ax*s,t*ax*az,-ax*s,t*az*az+c],o=rot.slice();
   for(let i=0;i<3;i++)for(let j=0;j<3;j++)rot[i*3+j]=m[j]*o[i*3]+m[3+j]*o[i*3+1]+m[6+j]*o[i*3+2]}
@@ -107,7 +116,10 @@ function step(h){
   const touching=air<.09;
   b.vy-=G*h;
   const k=touching?1:.35;
-  b.vx+=(ix*15*k-b.vx*(touching?.55:.1))*h;b.vz+=(iy*6.5*k-b.vz*(touching?.24:.03))*h;
+  const cx=at(X,b.z),off=b.x-cx,run=(at(X,b.z+1)-cx)*b.vz*D.fol;
+  let ax=ix*D.acc*k-(touching?(b.vx-run)*D.lat:b.vx*.1);
+  if(touching){ax-=off*D.cen*(1-Math.min(1,Math.abs(ix)*3));const e=Math.abs(off)-at(W,b.z)+.8;if(e>0&&e<1.2)ax-=Math.sign(off)*e*D.edge}
+  b.vx+=ax*h;b.vz+=(iy*D.thr*k-b.vz*(touching?D.drag:.03))*h;
   b.x+=b.vx*h;b.z+=b.vz*h;b.y+=b.vy*h;
   if(b.z<1){b.z=1;b.vz=Math.abs(b.vz)}
   s=surf(b.x,b.z);
@@ -120,7 +132,7 @@ function step(h){
   for(const o of obs){if(o.z<b.z-2||o.z>b.z+2)continue;
     const ox=obX(o),dx=b.x-ox,dz=b.z-o.z,l=Math.hypot(dx,dz),m=R+o.r;
     if(l<m&&b.y<surf(ox,o.z).y+2&&b.y>surf(ox,o.z).y-.3){const nx=dx/l,nz=dz/l,ov=o.a?Math.cos(time*o.f+o.p)*o.a*o.f:0,vn=(b.vx-ov)*nx+b.vz*nz;
-      b.x=ox+nx*m;b.z=o.z+nz*m;if(vn<0){b.vx-=1.6*vn*nx;b.vz-=1.6*vn*nz;hit(-vn/8)}}}
+      b.x=ox+nx*m;b.z=o.z+nz*m;if(vn<0){b.vx-=D.bump*vn*nx;b.vz-=D.bump*vn*nz;hit(-vn/8)}}}
   for(const c of coins)if(!c.got&&Math.abs(c.z-b.z)<.8){const cx=at(X,c.z)+c.d;if(Math.abs(cx-b.x)<1&&Math.abs(surf(cx,c.z).y+.8-b.y)<1.4){c.got=true;if(mode=='play'){gold++;tone(1320,.12,.12);tone(1760,.18,.1,.07)}}}
   for(const g of gates)if(b.z>g&&g>cp&&b.y>surf(b.x,b.z).y-1){cp=g;if(mode=='play'){toast('存档点');tone(660,.2,.12);tone(990,.3,.12,.1)}}
   const v=Math.hypot(b.vx,b.vz);spin(b.vz,-b.vx,v*h/R);
@@ -132,7 +144,7 @@ function step(h){
 function fell(){
   if(mode=='title'){start0();return}
   lives--;
-  if(lives<=0){const sc=score(),nw=sc>best;if(nw){best=sc;try{localStorage.setItem('steelball-best',sc)}catch{}}
+  if(lives<=0){const sc=score(),nw=sc>best;if(nw){best=sc;try{localStorage.setItem(bestKey(),sc)}catch{}}
     mode='over';menu(nw?'新纪录 '+sc+' 分':sc+' 分','滑行 '+(far-6|0)+' 米，金环 '+gold+' 个\n最高 '+best+' 分','再来一局');dead=0;start0()}
   else{place(cp);snapCam();toast('还剩 '+lives+' 颗钢球')}
 }
@@ -165,10 +177,11 @@ const soft=v=>{const a=Math.abs(v);return a<.05?0:Math.sign(v)*Math.min(1,(a-.05
 addEventListener('orientationchange',()=>setTimeout(calib,400));
 function input(){
   let x=0,y=0;
-  if(sensor&&up){zero||calib();const[r,f]=angles();x=soft((r-zero[0])/20);y=soft(clamp((zero[1]-f)/18,-1,1))}
-  if(drag){x=clamp(drag.dx/65,-1,1);y=clamp(-drag.dy/80,-1,1)}
+  if(sensor&&up){zero||calib();const[r,f]=angles();x=soft((r-zero[0])/D.tilt);y=soft(clamp((zero[1]-f)/(D.tilt*.9),-1,1))}
+  if(drag){x=clamp(drag.dx/(D.tilt*3.4),-1,1);y=clamp(-drag.dy/80,-1,1)}
   const kx=(keys.ArrowRight||keys.KeyD||0)-(keys.ArrowLeft||keys.KeyA||0),ky=(keys.ArrowUp||keys.KeyW||0)-(keys.ArrowDown||keys.KeyS||0);
-  ix=kx||x;iy=ky||y;
+  x=x*(1-D.curve)+x*x*x*D.curve; // 小角度更细腻
+  ix+=((kx||x)-ix)*.3;iy+=((ky||y)-iy)*.3;
 }
 let perms=null;
 try{window.claude?.use?.('permissions').then(p=>perms=p,()=>{})}catch{}
@@ -198,7 +211,7 @@ function hit(p){if(mode!='play')return;p=clamp(p,.1,1);tone(2100,.25*p+.05,.12*p
 
 /* ---------- 界面 ---------- */
 let tt;function toast(s,ms=1500){$('toast').innerHTML='<span></span>';$('toast').firstChild.textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',ms)}
-function menu(t,m,g){$('ttl').textContent=t;$('msg').textContent=m;$('menu').hidden=false;$('hud').hidden=$('level').hidden=true;
+function menu(t,m,g){$('ttl').textContent=t;$('msg').textContent=m;$('menu').hidden=false;$('hud').hidden=$('level').hidden=true;$('lv').hidden=mode=='pause';
   $('tilt').textContent=mode=='pause'?'继续':sensor?g:'体感开始';$('touch').textContent=mode=='pause'?'重新开始':sensor?'改用触屏 / 键盘':g+'（触屏 / 键盘）'}
 function play(fresh){audio();if(fresh)start0();mode='play';$('menu').hidden=true;$('hud').hidden=$('level').hidden=false;$('cal').hidden=!sensor;calib();cv.focus?.()}
 function pause(){if(mode=='pause'){play(false);return}if(mode!='play')return;mode='pause';menu('已暂停',score()+' 分，还剩 '+lives+' 颗钢球','继续')}
@@ -210,7 +223,13 @@ $('touch').onclick=()=>{if(mode!='pause')sensor=false;play(true)};
 $('pau').onclick=pause;$('cal').onclick=()=>{calib();toast('已校准')};
 $('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'声音关':'声音开'};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();ac?.suspend()}});
-if(best)$('msg').textContent+='\n最高 '+best+' 分';
+const HOME=$('msg').textContent;
+function level(l,first){lv=l;D=LV[l];best=0;try{best=+localStorage.getItem(bestKey())||0;if(!first)localStorage.setItem('steelball-level',l)}catch{}
+  for(const b of document.querySelectorAll('#lv button'))b.setAttribute('aria-pressed',b.dataset.l==l);
+  $('ttl').textContent='云端钢球';$('msg').textContent=HOME+'\n'+D.balls+' 颗钢球'+(best?'，最高 '+best+' 分':'');
+  if(!first){mode='title';start0()}}
+$('lv').onclick=e=>{const l=e.target.dataset.l;if(l)level(l)};
+level(lv,true);
 
 /* ---------- WebGL 渲染 ---------- */
 function boot(){ // 菜单先显示，再初始化显卡
@@ -318,7 +337,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 start0();
-window.game={bot,step,render,ball,snapCam,start0,get far(){return far},get ix(){return ix},get iy(){return iy},get lives(){return lives},set lives(v){lives=v}}; // 调试入口
+window.game={level,set input(v){[ix,iy]=v},bot,step,render,ball,snapCam,start0,get far(){return far},get ix(){return ix},get iy(){return iy},get lives(){return lives},set lives(v){lives=v}}; // 调试入口
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();oops('手机显存不足，3D 画面已中断。请关闭其他标签页后刷新本页。')});
 if(!window.HOLD)requestAnimationFrame(frame);
 }
