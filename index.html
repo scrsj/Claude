@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>云端钢球</title>
+<meta name="claude:search" content="A 3D balance game in the browser. The player steers a chrome steel ball down a narrow red and white track high above a sea of clouds, by tilting the phone, dragging a finger or using arrow keys. It has gaps, posts, sliding bumpers, gold rings, checkpoints and three lives. Similar to Ballance or a marble run; Chinese interface.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+:root{color-scheme:light;--ink:#10314a;--red:#d92f1c;--paper:#fff8f2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;min-height:420px;margin:0;overflow:hidden;background:#5fa3d0 linear-gradient(#2f86c4,#8cc3e4 45%,#ffd9c0 75%);color:var(--ink);font:16px/1.5 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:8px;cursor:pointer;color:var(--ink);background:var(--paper)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#dist{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#sub{font-size:15px;font-weight:600;margin-top:6px}
+#tools{display:flex;gap:8px;pointer-events:auto}
+#tools button{padding:0 12px;font-size:14px}
+#level{position:fixed;left:50%;bottom:22px;width:76px;height:76px;margin-left:-38px;border-radius:50%;border:3px solid var(--paper);background:#10314a55;pointer-events:none}
+#level::before{content:"";position:absolute;top:22px;left:22px;right:22px;bottom:22px;border:2px solid #fff9;border-radius:50%}
+#dot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--red);border:2px solid #fff}
+#toast{position:fixed;left:16px;right:16px;top:92px;text-align:center;pointer-events:none}
+#toast span{display:inline-block;background:var(--ink);color:#fff;font-weight:600;font-size:15px;padding:8px 14px;border-radius:8px;max-width:420px}
+#menu{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(9vh,40px) 20px 28px;text-align:center;pointer-events:none}
+#menu h1{margin:0;font-size:clamp(44px,13vw,64px);font-weight:900;line-height:1.05}
+#menu p{margin:10px 0 0;font-weight:600;white-space:pre-line}
+#acts{width:100%;max-width:340px;display:grid;gap:10px;pointer-events:auto}
+#acts .go{background:var(--red);color:#fff;font-size:18px;min-height:54px}
+#acts small{font-size:14px;color:#fff;background:#10314ad9;border-radius:8px;padding:8px 12px}
+</style>
+</head>
+<body>
+<script>
+function oops(t){var m=document.getElementById('err');if(!m){m=document.createElement('div');m.id='err';m.style.cssText='position:fixed;left:16px;right:16px;top:45%;z-index:9;background:#10314a;color:#fff;padding:12px 14px;border-radius:8px;font-size:15px;-webkit-user-select:text;user-select:text';document.body.appendChild(m)}m.textContent=t}
+window.onerror=function(m,u,l){oops('运行出错：'+m+'（第 '+l+' 行）')};
+</script>
+<canvas id="c" aria-label="云端钢球游戏画面"></canvas>
+<div id="hud" hidden><div><div id="dist">0 米</div><div id="sub"></div></div>
+<div id="tools"><button id="cal" hidden>校准</button><button id="snd">声音开</button><button id="pau">暂停</button></div></div>
+<div id="level" hidden><div id="dot"></div></div>
+<div id="toast" role="status"></div>
+<div id="menu"><div><h1 id="ttl">云端钢球</h1><p id="msg">控制钢球滑下高空窄轨，别掉进云海</p></div>
+<div id="acts"><button class="go" id="tilt">体感开始</button><button id="touch">触屏 / 键盘开始</button>
+<small id="tip">左右倾斜转向，前倾加速，后仰刹车。触屏时按住屏幕拖动，键盘用方向键。</small></div></div>
+<script>
+{
+let snapCam=()=>{};
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- 赛道生成：每米一个节点 ---------- */
+const R=.5,G=20;
+let X,Y,W,B,H,obs,coins,gates,spires,cur,nextGate,seed;
+const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+function add(n,o={}){
+  for(let k=0;k<n;k++){
+    const i=X.length,ps=cur.sx;
+    cur.sx+=((o.tx??0)-cur.sx)*.07;cur.sy+=((o.ty??-.25)-cur.sy)*(o.q||.1);cur.w+=((o.w??2.6)-cur.w)*.14;
+    cur.b+=(clamp(-(cur.sx-ps)*16,-.4,.4)-cur.b)*.15;
+    cur.x+=cur.sx;cur.y+=cur.sy;
+    X.push(cur.x);Y.push(cur.y);W.push(cur.w);B.push(cur.b);H.push(!!o.hole);
+    if(i%14==0){const s=rnd()<.5?-1:1;spires.push({x:cur.x+s*(16+rnd()*45),y:cur.y-12-rnd()*28,z:i+rnd()*8,w:1.5+rnd()*3})}
+  }
+}
+const coin=(z,d=0)=>coins.push({z,d,got:false});
+function reset(){
+  seed=1+(Math.random()*2e9|0);X=[];Y=[];W=[];B=[];H=[];obs=[];coins=[];gates=[];spires=[];
+  cur={x:0,y:0,sx:0,sy:-.2,w:3.2,b:0};nextGate=130;
+  add(45,{w:3.2});for(let i=22;i<40;i+=4)coin(i);
+  extend(260);
+}
+function extend(to){
+  while(X.length<to){
+    const d=Math.min(1,X.length/1600),z=X.length,s=rnd()<.5?-1:1;
+    if(z>=nextGate){add(20,{w:3});gates.push(z+8);nextGate=z+130;continue}
+    const t=rnd()*(z<110?3:7)|0;
+    if(t==0){const a=.3+.35*d;add(22,{tx:s*a,w:2.6-d*.6});add(26,{tx:-s*a,w:2.6-d*.7});add(14);for(let i=6;i<44;i+=6)coin(z+i,s*.6)}
+    else if(t==1){add(30,{w:1.5-d*.5});for(let i=10;i<28;i+=5)coin(z+i);add(8)}
+    else if(t==2){add(44,{w:3});for(let i=0;i<3+d*2;i++){const p=z+12+i*(9-d*2),e=(i%2?1:-1)*s;obs.push({z:p,d:e*1.1,r:.45,a:0,f:0,p:0});coin(p,-e*1.3)}}
+    else if(t==3){add(12,{w:2.4});add(9,{ty:.12,q:.2,w:2.4});cur.sy=-.24;const g=4+d*2|0;coin(X.length+g/2|0);add(g,{hole:true});add(18,{w:3})}
+    else if(t==4){add(40,{w:3});for(let i=0;i<2+d*2;i++)obs.push({z:z+14+i*8,d:0,r:.6,a:1.7,f:1.1+d,p:i*1.7});coin(z+18);coin(z+26)}
+    else if(t==5){add(18,{ty:-.55-d*.15});add(20,{ty:-.12,w:2.4});for(let i=4;i<30;i+=5)coin(z+i)}
+    else{add(40,{tx:s*(.45+.25*d),w:2-d*.5});add(12);for(let i=8;i<40;i+=6)coin(z+i,s*-.4)}
+  }
+}
+const at=(A,z)=>{const i=clamp(z|0,0,A.length-2);return lerp(A[i],A[i+1],clamp(z-i,0,1))};
+function surf(x,z){ // 轨面高度与坡度
+  const i=clamp(z|0,0,X.length-2),f=z-i,cx=lerp(X[i],X[i+1],f),b=lerp(B[i],B[i+1],f);
+  return{y:lerp(Y[i],Y[i+1],f)+b*(x-cx),dx:b,dz:Y[i+1]-Y[i]+(B[i+1]-B[i])*(x-cx)-b*(X[i+1]-X[i]),on:!H[i]&&Math.abs(x-cx)<lerp(W[i],W[i+1],f)+.08}
+}
+
+/* ---------- 物理 ---------- */
+const ball={},rot=new Float32Array(9);
+let mode='title',time=0,lives=3,gold=0,best=0,cp=6,ix=0,iy=0,far=0,air=0,dead=0;
+try{best=+localStorage.getItem('steelball-best')||0}catch{}
+function place(z){const x=at(X,z);Object.assign(ball,{x,z,y:at(Y,z)+R+1.5,vx:(at(X,z+1)-x)*7,vy:0,vz:7});dead=0}
+function start0(){reset();lives=3;gold=0;cp=6;far=6;rot.set([1,0,0,0,1,0,0,0,1]);place(6);snapCam()}
+function spin(ax,az,a){const l=Math.hypot(ax,az)||1;ax/=l;az/=l;const c=Math.cos(a),s=Math.sin(a),t=1-c,
+  m=[t*ax*ax+c,az*s,t*ax*az,-az*s,c,ax*s,t*ax*az,-ax*s,t*az*az+c],o=rot.slice();
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)rot[i*3+j]=m[j]*o[i*3]+m[3+j]*o[i*3+1]+m[6+j]*o[i*3+2]}
+const obX=o=>at(X,o.z)+o.d+(o.a?Math.sin(time*o.f+o.p)*o.a:0);
+function step(h){
+  time+=h;const b=ball;air+=h;
+  let s=surf(b.x,b.z);
+  const touching=air<.09;
+  b.vy-=G*h;
+  const k=touching?1:.35;
+  b.vx+=(ix*15*k-b.vx*(touching?.55:.1))*h;b.vz+=(iy*6.5*k-b.vz*(touching?.24:.03))*h;
+  b.x+=b.vx*h;b.z+=b.vz*h;b.y+=b.vy*h;
+  if(b.z<1){b.z=1;b.vz=Math.abs(b.vz)}
+  s=surf(b.x,b.z);
+  const nl=1/Math.hypot(s.dx,1,s.dz),top=s.y+R/nl,gap=b.y-top;
+  if(s.on&&gap>-.55&&(gap<=0||touching&&gap<.05&&b.vy<=.5)){
+    b.y=top;const nx=-s.dx*nl,ny=nl,nz=-s.dz*nl,vn=b.vx*nx+b.vy*ny+b.vz*nz;
+    if(vn<0){const e=vn<-3.5?1.25:1;b.vx-=nx*vn*e;b.vy-=ny*vn*e;b.vz-=nz*vn*e;if(vn<-3)hit(-vn/12)}
+    air=0;
+  }
+  for(const o of obs){if(o.z<b.z-2||o.z>b.z+2)continue;
+    const ox=obX(o),dx=b.x-ox,dz=b.z-o.z,l=Math.hypot(dx,dz),m=R+o.r;
+    if(l<m&&b.y<surf(ox,o.z).y+2&&b.y>surf(ox,o.z).y-.3){const nx=dx/l,nz=dz/l,ov=o.a?Math.cos(time*o.f+o.p)*o.a*o.f:0,vn=(b.vx-ov)*nx+b.vz*nz;
+      b.x=ox+nx*m;b.z=o.z+nz*m;if(vn<0){b.vx-=1.6*vn*nx;b.vz-=1.6*vn*nz;hit(-vn/8)}}}
+  for(const c of coins)if(!c.got&&Math.abs(c.z-b.z)<.8){const cx=at(X,c.z)+c.d;if(Math.abs(cx-b.x)<1&&Math.abs(surf(cx,c.z).y+.8-b.y)<1.4){c.got=true;if(mode=='play'){gold++;tone(1320,.12,.12);tone(1760,.18,.1,.07)}}}
+  for(const g of gates)if(b.z>g&&g>cp&&b.y>surf(b.x,b.z).y-1){cp=g;if(mode=='play'){toast('存档点');tone(660,.2,.12);tone(990,.3,.12,.1)}}
+  const v=Math.hypot(b.vx,b.vz);spin(b.vz,-b.vx,v*h/R);
+  if(b.y>s.y-1)far=Math.max(far,b.z);
+  if(b.y<at(Y,b.z)-2.5&&!dead){dead=.001;if(mode=='play'){tone(200,.7,.2,0,50);buzz(120)}}
+  if(dead){dead+=h;if(dead>1.3)fell()}
+  extend((b.z|0)+260);
+}
+function fell(){
+  if(mode=='title'){start0();return}
+  lives--;
+  if(lives<=0){const sc=score(),nw=sc>best;if(nw){best=sc;try{localStorage.setItem('steelball-best',sc)}catch{}}
+    mode='over';menu(nw?'新纪录 '+sc+' 分':sc+' 分','滑行 '+(far-6|0)+' 米，金环 '+gold+' 个\n最高 '+best+' 分','再来一局');dead=0;start0()}
+  else{place(cp);snapCam();toast('还剩 '+lives+' 颗钢球')}
+}
+const score=()=>(far-6|0)+gold*10;
+function bot(){
+  const b=ball,a=b.z+3+b.vz*.15;let t=at(X,a);
+  for(const o of obs)if(o.z>b.z-.5&&o.z<b.z+10){const e=obX(o)-at(X,o.z);if(Math.abs(e)<1.5){t+=(e>0?-1:1)*1.4;break}}
+  ix=clamp((t-b.x)*1.4+((at(X,a+1)-at(X,a))*b.vz-b.vx)*.45,-1,1);iy=clamp((13-b.vz)*.4,-1,1);
+}
+
+/* ---------- 输入：触屏、键盘、传感器 ---------- */
+const keys={};let drag=null,sensor=false,up=null,zero=null,oriAt=0;
+addEventListener('keydown',e=>{keys[e.code]=1;if(/^Arrow|Space/.test(e.code)&&mode=='play')e.preventDefault();if((e.code=='Escape'||e.code=='KeyP')&&(mode=='play'||mode=='pause'))pause()});
+addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+const cv=$('c');
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,dx:0,dy:0,id:e.pointerId};try{cv.setPointerCapture(e.pointerId)}catch{}};
+cv.onpointermove=e=>{if(drag&&drag.id==e.pointerId){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+// 方向传感器：由 beta/gamma 求出手机坐标系里的"上"方向，竖握也不会跳变
+function onOri(e){if(e.beta==null||e.gamma==null)return;const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
+  oriAt=performance.now();up=[-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)]}
+// 重力传感器：方向传感器没有数据时使用（iOS 与安卓符号相反）
+const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1,askMot=typeof DeviceMotionEvent!='undefined'&&DeviceMotionEvent.requestPermission;
+function onMot(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null||performance.now()-oriAt<400)return;
+  const s=(ios?-1:1)/9.81,v=[a.x*s,a.y*s,a.z*s];up=up?up.map((u,i)=>lerp(u,v[i],.25)):v}
+function angles(){const a=(screen.orientation?.angle??window.orientation??0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),
+  r=up[0]*c-up[1]*s,f=up[0]*s+up[1]*c;return[Math.asin(clamp(-r,-1,1))*57.3,Math.atan2(f,Math.hypot(up[2],r)*(up[2]<0?-1:1))*57.3]}
+const calib=()=>{if(up)zero=angles()};
+const soft=v=>{const a=Math.abs(v);return a<.05?0:Math.sign(v)*Math.min(1,(a-.05)/.95)};
+addEventListener('orientationchange',()=>setTimeout(calib,400));
+function input(){
+  let x=0,y=0;
+  if(sensor&&up){zero||calib();const[r,f]=angles();x=soft((r-zero[0])/20);y=soft(clamp((zero[1]-f)/18,-1,1))}
+  if(drag){x=clamp(drag.dx/65,-1,1);y=clamp(-drag.dy/80,-1,1)}
+  const kx=(keys.ArrowRight||keys.KeyD||0)-(keys.ArrowLeft||keys.KeyA||0),ky=(keys.ArrowUp||keys.KeyW||0)-(keys.ArrowDown||keys.KeyS||0);
+  ix=kx||x;iy=ky||y;
+}
+let perms=null;
+try{window.claude?.use?.('permissions').then(p=>perms=p,()=>{})}catch{}
+async function askSensor(){
+  try{
+    let st=null;try{st=perms?.state?.('motion');if(st?.then)st=await st}catch{}
+    if(perms&&st!='granted'&&st!='unavailable')await perms.request(['motion']);
+    const asks=[];if(askMot)asks.push(DeviceMotionEvent.requestPermission());
+    if(typeof DeviceOrientationEvent!='undefined'&&DeviceOrientationEvent.requestPermission)asks.push(DeviceOrientationEvent.requestPermission());
+    const rs=await Promise.allSettled(asks);if(rs.length&&rs.every(r=>r.value=='denied'||r.status=='rejected'))return false;
+  }catch{return false}
+  up=null;zero=null;removeEventListener('deviceorientation',onOri);removeEventListener('devicemotion',onMot);
+  addEventListener('deviceorientation',onOri);addEventListener('devicemotion',onMot);
+  for(let i=0;i<12&&!up;i++)await new Promise(r=>setTimeout(r,100));
+  return !!up;
+}
+
+/* ---------- 声音 ---------- */
+let ac,roll,mute=false;
+function audio(){try{
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const n=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.94+(Math.random()*2-1)*.25;d[i]=l}
+    const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=n;s.loop=true;f.type='bandpass';f.frequency.value=300;g.gain.value=0;s.connect(f).connect(g).connect(ac.destination);s.start();roll={f,g}}
+  ac.resume()}catch{}}
+function tone(f,d,v,w=0,to){if(!ac||mute)return;const t=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
+function hit(p){if(mode!='play')return;p=clamp(p,.1,1);tone(2100,.25*p+.05,.12*p);tone(520,.12,.2*p);buzz(12+p*25|0)}
+
+/* ---------- 界面 ---------- */
+let tt;function toast(s,ms=1500){$('toast').innerHTML='<span></span>';$('toast').firstChild.textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',ms)}
+function menu(t,m,g){$('ttl').textContent=t;$('msg').textContent=m;$('menu').hidden=false;$('hud').hidden=$('level').hidden=true;
+  $('tilt').textContent=mode=='pause'?'继续':sensor?g:'体感开始';$('touch').textContent=mode=='pause'?'重新开始':sensor?'改用触屏 / 键盘':g+'（触屏 / 键盘）'}
+function play(fresh){audio();if(fresh)start0();mode='play';$('menu').hidden=true;$('hud').hidden=$('level').hidden=false;$('cal').hidden=!sensor;calib();cv.focus?.()}
+function pause(){if(mode=='pause'){play(false);return}if(mode!='play')return;mode='pause';menu('已暂停',score()+' 分，还剩 '+lives+' 颗钢球','继续')}
+let busy=false;
+$('tilt').onclick=async()=>{if(mode=='pause')return play(false);if(busy)return;audio();if(sensor&&up)return play(true);
+  busy=true;$('tilt').textContent='正在连接传感器…';sensor=await askSensor();busy=false;play(true);
+  toast(sensor?'已按当前握姿校准水平':'这里读不到传感器，请在手机浏览器中打开本页。现在可按住屏幕拖动',sensor?2000:5000)};
+$('touch').onclick=()=>{if(mode!='pause')sensor=false;play(true)};
+$('pau').onclick=pause;$('cal').onclick=()=>{calib();toast('已校准')};
+$('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'声音关':'声音开'};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();ac?.suspend()}});
+if(best)$('msg').textContent+='\n最高 '+best+' 分';
+
+/* ---------- WebGL 渲染 ---------- */
+function boot(){ // 菜单先显示，再初始化显卡
+const gl=cv.getContext('webgl',{antialias:true,alpha:false})||cv.getContext('experimental-webgl');
+if(!gl){oops('这个浏览器没有开启 WebGL，无法显示 3D 画面。请更新浏览器，或关闭省电、锁定模式后重试。');return}
+const common=`precision highp float;uniform vec3 uE;
+const vec3 L=vec3(.42,.5,.757);
+vec3 sky(vec3 d){float h=max(d.y,0.);vec3 c=mix(vec3(1.,.84,.73),vec3(.45,.72,.88),smoothstep(0.,.22,h));c=mix(c,vec3(.1,.38,.66),smoothstep(.15,.85,h));
+ float s=max(dot(d,L),0.);return c+vec3(1.,.8,.55)*(pow(s,12.)*.25+pow(s,900.)*3.);}
+vec3 fog(vec3 c,vec3 p){float d=length(p-uE);vec3 v=(p-uE)/d;float f=1.-exp(-pow(d/115.,2.));f=max(f,smoothstep(14.,46.,uE.y-p.y));return mix(c,v.y<0.?mix(vec3(1.,.86,.77),vec3(.93,.93,.96),min(1.,-v.y*2.)):sky(v),f);}
+vec3 track(vec3 a){float e=a.z-abs(a.x);vec3 c=mix(vec3(.86,.84,.82),vec3(.78,.79,.8),step(.5,fract(a.y/8.)));
+ float j=min(fract(a.y/4.),1.-fract(a.y/4.))*4.;c*=1.-.25*smoothstep(.05,.02,j);
+ float ch=fract((a.y-abs(a.x)*.8)/8.);c=mix(c,vec3(.62,.72,.78),.55*step(abs(a.x),.55)*step(.42,ch)*step(ch,.5));
+ return mix(c,vec3(.85,.16,.09),1.-smoothstep(.2,.23,e));}`;
+const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))oops('显卡不兼容：'+gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+  ['p','n','a'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);const u={};for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(p,i).name;u[n.replace('[0]','')]=gl.getUniformLocation(p,n)}return{p,u}};
+const proj=`uniform vec3 uE,uR,uU,uF;uniform vec2 uP;vec4 pj(vec3 w){vec3 d=w-uE;float z=dot(d,uF);return vec4(dot(d,uR)*uP.x,dot(d,uU)*uP.y,z*1.0008-.4,z);}`;
+const pSky=prog(`attribute vec3 p;varying vec2 q;void main(){q=p.xy;gl_Position=vec4(p.xy,1.,1.);}`,
+common+`uniform vec3 uR,uU,uF;uniform vec2 uP;uniform float uT;varying vec2 q;
+float h(vec2 p){p=mod(p,289.);p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*37.);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fb(vec2 p){return n(p)*.5+n(p*2.1+7.)*.27+n(p*4.3+3.)*.15+n(p*8.7)*.08;}
+void main(){vec3 d=normalize(uF+uR*q.x/uP.x+uU*q.y/uP.y);vec3 c=sky(d);
+ if(d.y<0.){float t=60./-d.y;vec2 w=uE.xz+d.xz*t+vec2(uT*1.5,0.);w*=.028;float a=fb(w),b=fb(w+L.xz*.35);
+  float li=clamp(.62+(a-b)*2.4,0.,1.);vec3 cl=mix(vec3(.55,.68,.82),vec3(1.,.96,.92),li);cl=mix(vec3(.3,.53,.72),cl,smoothstep(.28,.5,a));
+  c=mix(cl,vec3(1.,.85,.75),1.-exp(-t/330.));}
+ gl_FragColor=vec4(c,1.);}`);
+const pTrk=prog(proj+`attribute vec3 p,n,a;varying vec3 w,m,k;void main(){w=p;m=n;k=a;gl_Position=pj(p);}`,
+common+`uniform vec3 uB;uniform vec3 uO[6];varying vec3 w,m,k;void main(){vec3 N=normalize(m),c=k.z<0.?vec3(.8,.2,.13):track(k);
+ float l=max(dot(N,L),0.);c*=vec3(.6,.66,.74)+vec3(.62,.52,.42)*l;
+ if(k.z>0.){vec3 V=normalize(uE-w),q=reflect(-V,N);c+=vec3(1.,.8,.6)*pow(max(dot(q,L),0.),40.)*.35;
+  float hh=max(uB.y-w.y-.35,0.);vec2 s=(w.xz-uB.xz+L.xz/L.y*hh*.8)*vec2(1.,.8);float r=.5+hh*.12;c*=1.-.62*smoothstep(r,r*.35,length(s))/(1.+hh*.25);
+  for(int i=0;i<6;i++){vec2 e=w.xz-uO[i].xy;c*=1.-.45*smoothstep(uO[i].z*1.7,uO[i].z*.7,length(e));}}
+ gl_FragColor=vec4(fog(c,w),1.);}`);
+const pObj=prog(proj+`attribute vec3 p,n;uniform vec3 uX,uS;uniform mat3 uM;varying vec3 w,m,k;void main(){k=p;m=uM*(n/uS);w=uX+uM*(p*uS);gl_Position=pj(w);}`,
+common+`uniform vec3 uC;uniform vec4 uG;uniform float uK;varying vec3 w,m,k;void main(){vec3 N=normalize(m),V=normalize(uE-w),q=reflect(-V,N);vec3 c;
+ if(uK>1.5){ // 钢球：环境反射
+  vec3 e=sky(q);if(q.y<0.){float t=(w.y-uG.y+.02)/max(-q.y,.02);vec3 h=w+q*t;float x=h.x-uG.x-uG.z*(h.z-uE.z);vec3 cl=mix(vec3(1.,.84,.73),vec3(.8,.86,.92),min(1.,-q.y*2.));
+    e=abs(x)<uG.w?track(vec3(x,h.z,uG.w))*(.35+.55*min(1.,t*.6)):cl;e=mix(e,cl,smoothstep(20.,70.,t));}
+  float f=pow(1.-max(dot(N,V),0.),4.);c=e*mix(vec3(.66,.7,.75),vec3(1.),f);c=mix(c,c*c,.35);
+  float g=min(abs(k.y),min(abs(k.x-k.z)*.7,1.));c*=mix(.25,1.,smoothstep(.02,.05,g));c+=vec3(1.,.9,.75)*pow(max(dot(q,L),0.),160.)*2.;
+ }else{c=uC;if(uK>.5&&uK<1.5)c=mix(uC,vec3(.98,.95,.92),step(.5,fract(k.y*2.+.25)));
+  c*=vec3(.6,.66,.74)+vec3(.62,.52,.42)*max(dot(N,L),0.);c+=vec3(1.,.85,.6)*pow(max(dot(q,L),0.),30.)*.4;c=fog(c,w);}
+ gl_FragColor=vec4(c,1.);}`);
+const mesh=(v,st)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);return{b,n:v.length/st,st}};
+const grid=(a,b,f)=>{const v=[];for(let i=0;i<a;i++)for(let j=0;j<b;j++)for(const[x,y]of[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(...f((i+x)/a*2*Math.PI,(j+y)/b));return mesh(v,6)};
+const S=Math.sin,C=Math.cos;
+const mBall=grid(40,24,(a,t)=>{const p=t*Math.PI,q=[S(p)*C(a),C(p),S(p)*S(a)];return[...q,...q]});
+const mRing=grid(28,8,(a,t)=>{t*=2*Math.PI;const r=1+.2*C(t);return[r*C(a),r*S(a),.2*S(t),C(t)*C(a),C(t)*S(a),S(t)]});
+const mCyl=grid(24,6,(a,t)=>{if(t>.99)return[0,1,0,0,1,0];if(t>.82)return[C(a)*.97,1,S(a)*.97,0,1,0];return[C(a),t/.833,S(a),C(a),0,S(a)]});
+const cube=[];for(let x=0;x<3;x++)for(const s of[-1,1]){const y=(x+1)%3,z=(x+2)%3;for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){const p=[0,0,0],n=[0,0,0];p[x]=s*.5;p[y]=u*.5;p[z]=v*.5;n[x]=s;cube.push(...p,...n)}}
+const mBox=mesh(cube,6),mQuad=mesh([-1,-1,0,0,0,1,3,-1,0,0,0,1,-1,3,0,0,0,1],6),mTrk=mesh([0],9);let tz=-99,tl=0;
+function buildTrack(z){
+  tz=z;tl=X.length;const v=[],a=Math.max(0,z-16),e=Math.min(X.length-1,z+210),T=.45;
+  const P=(i,s,o)=>[X[i]+s*W[i],Y[i]+s*W[i]*B[i]-o,i];
+  const quad=(p,q,r,s,n,ap,aq,ar,as)=>{for(const[t,k]of[[p,ap],[q,aq],[r,ar],[p,ap],[r,ar],[s,as]])v.push(...t,...n,...k)};
+  for(let i=a;i<e;i++){if(H[i])continue;const j=i+1,b=B[i],n=[-b,1,-(Y[j]-Y[i]-b*(X[j]-X[i]))],k=[0,0,-1];
+    quad(P(i,-1,0),P(i,1,0),P(j,1,0),P(j,-1,0),n,[-W[i],i,W[i]],[W[i],i,W[i]],[W[j],j,W[j]],[-W[j],j,W[j]]);
+    for(const s of[-1,1])quad(P(i,s,0),P(i,s,T),P(j,s,T),P(j,s,0),[s,0,0],k,k,k,k);
+    quad(P(i,-1,T),P(i,1,T),P(j,1,T),P(j,-1,T),[0,-1,0],k,k,k,k);
+    if(!i||H[i-1])quad(P(i,-1,0),P(i,1,0),P(i,1,T),P(i,-1,T),[0,0,-1],k,k,k,k);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,mTrk.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.DYNAMIC_DRAW);mTrk.n=v.length/9;
+}
+const draw=m=>{gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(let i=0;i<3;i++)if(i*3<m.st){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,m.st*4,i*12)}else gl.disableVertexAttribArray(i);gl.drawArrays(gl.TRIANGLES,0,m.n)};
+const I=[1,0,0,0,1,0,0,0,1];
+const obj=(m,x,y,z,sx,sy,sz,c,k=0,M=I)=>{const u=pObj.u;gl.uniform3f(u.uX,x,y,z);gl.uniform3f(u.uS,sx,sy,sz);gl.uniform3f(u.uC,...c);gl.uniform1f(u.uK,k);gl.uniformMatrix3fv(u.uM,false,M);draw(m)};
+const RED=[.85,.16,.09],WHT=[.93,.92,.9],GLD=[1,.7,.12];
+const cam={x:0,y:5,z:0,yaw:0,roll:0};
+snapCam=()=>{cam.x=ball.x;cam.y=ball.y;cam.z=ball.z;cam.yaw=at(X,ball.z+8)-at(X,ball.z)};
+function render(dt){
+  const dpr=Math.min(devicePixelRatio||1,1.5),w=cv.clientWidth*dpr|0,h=cv.clientHeight*dpr|0;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}
+  const k=1-Math.exp(-dt*7),asp=w/h,b=ball;
+  cam.x=lerp(cam.x,b.x,k);cam.z=b.z;if(!dead)cam.y=lerp(cam.y,b.y,1-Math.exp(-dt*10));else cam.y-=dt*1.5;
+  cam.yaw=lerp(cam.yaw,at(X,b.z+10)-at(X,b.z),1-Math.exp(-dt*2.5));cam.roll=lerp(cam.roll,calm?0:ix*.07,k);
+  const back=asp<1?8.5:7.5,ya=Math.atan2(cam.yaw,10)*.8,E=[cam.x-S(ya)*back,cam.y+4.3,cam.z-C(ya)*back];
+  let F=[cam.x+S(ya)*6-E[0],cam.y-1.2-E[1],cam.z+C(ya)*6-E[2]],l=Math.hypot(...F);F=F.map(v=>v/l);
+  const hr=Math.hypot(F[0],F[2]),r0=[F[2]/hr,0,-F[0]/hr],u0=[F[1]*r0[2]-F[2]*r0[1],F[2]*r0[0]-F[0]*r0[2],F[0]*r0[1]-F[1]*r0[0]],c=C(cam.roll),s=S(cam.roll),
+    Rr=r0.map((v,i)=>v*c-u0[i]*s),U=u0.map((v,i)=>v*c+r0[i]*s),py=Math.max(1.12,1.65-Math.max(0,1-asp)*1)/1,P=[Math.max(py,1.12)/asp,py];
+  const use=p=>{gl.useProgram(p.p);const u=p.u;gl.uniform3f(u.uE,...E);gl.uniform3f(u.uR,...Rr);gl.uniform3f(u.uU,...U);gl.uniform3f(u.uF,...F);gl.uniform2f(u.uP,...P)};
+  gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
+  use(pSky);gl.uniform1f(pSky.u.uT,calm?0:time);draw(mQuad);gl.enable(gl.DEPTH_TEST);
+  const z0=b.z|0;if(Math.abs(z0-tz)>8||tl<z0+200&&tl!=X.length)buildTrack(z0);
+  use(pTrk);gl.uniform3f(pTrk.u.uB,b.x,b.y,b.z);const ob=new Float32Array(18).map((_,i)=>i%3==2?1:-999),vis=obs.filter(o=>o.z>b.z-10&&o.z<b.z+150);
+  vis.slice(0,6).forEach((o,i)=>ob.set([obX(o),o.z,o.r],i*3));gl.uniform3fv(pTrk.u.uO,ob);draw(mTrk);
+  use(pObj);
+  const see=z=>z>b.z-12&&z<b.z+190;
+  for(const p of spires)if(see(p.z)){obj(mBox,p.x,p.y-40,p.z,p.w,80,p.w,WHT);obj(mBox,p.x,p.y-2.5,p.z,p.w*1.03,2,p.w*1.03,RED);obj(mBox,p.x,p.y+2,p.z,.16,4,.16,RED)}
+  for(let i=Math.max(26,Math.ceil((b.z-12)/26)*26);i<b.z+170;i+=26)if(!H[i]&&!H[i-1])obj(mBox,X[i],Y[i]-30.6,i,.7,60,.7,WHT);
+  for(const g of gates)if(see(g)){const x=at(X,g),y=at(Y,g),q=at(W,g)+.35;for(const e of[-1,1])obj(mCyl,x+e*q,y-1,g,.16,5,.16,RED,1);obj(mBox,x,y+4,g,q*2+.4,.7,.25,g<=cp?[.2,.6,.62]:RED)}
+  for(const o of vis){const x=obX(o);obj(mCyl,x,surf(x,o.z).y-.02,o.z,o.r,o.a?1.1:1.5,o.r,o.a?[.06,.36,.5]:RED,1)}
+  const a=time*2.4,M=[C(a),0,-S(a),0,1,0,S(a),0,C(a)];
+  for(const o of coins)if(!o.got&&o.z>b.z-8&&o.z<b.z+110){const x=at(X,o.z)+o.d;obj(mRing,x,surf(x,o.z).y+.8,o.z,.38,.38,.38,GLD,0,M)}
+  const sl=at(X,b.z+1)-at(X,b.z);gl.uniform4f(pObj.u.uG,at(X,b.z)-sl*(b.z-E[2]),surf(b.x,b.z).y,sl,at(W,b.z));
+  obj(mBall,b.x,b.y,b.z,R,R,R,WHT,2,rot);
+}
+let last=0,acc=0,ui=0;
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000||0);last=t;
+  if(mode!='pause'){acc+=dt;if(mode=='play')input();else bot();while(acc>1/120){step(1/120);acc-=1/120}}
+  render(mode=='pause'?0:dt);
+  if(mode=='play'){$('dot').style.transform=`translate(${ix*26}px,${-iy*26}px)`;
+    if(++ui%6==0){$('dist').textContent=(far-6|0)+' 米';$('sub').textContent='钢球 '+lives+'　金环 '+gold}}
+  if(roll){const v=Math.hypot(ball.vx,ball.vz),n=mode=='play'&&!mute&&air<.1?Math.min(.5,v*.025):0;roll.g.gain.setTargetAtTime(n,ac.currentTime,.05);roll.f.frequency.setTargetAtTime(150+v*28,ac.currentTime,.05)}
+  requestAnimationFrame(frame);
+}
+start0();
+window.game={bot,step,render,ball,snapCam,start0,get far(){return far},get ix(){return ix},get iy(){return iy},get lives(){return lives},set lives(v){lives=v}}; // 调试入口
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();oops('手机显存不足，3D 画面已中断。请关闭其他标签页后刷新本页。')});
+if(!window.HOLD)requestAnimationFrame(frame);
+}
+start0();setTimeout(boot,60);
+}
+</script>
+</body>
+</html>
