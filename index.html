@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>两位圣诞老人</title>
+<meta name="claude:search" content="一张讽刺圣诞贺卡网页：虚构的火箭老板送小朋友两股股票，虚构的地产老板送小朋友一张欠条。点开两个礼盒拆礼物，还能抽不同的欠条。画面左边是蓝色夜空和火箭，右边是红色夜空和烂尾楼，雪花飘落。Satirical Christmas card, gift unboxing page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap">
+<style>
+:root{color-scheme:light;--blue:#15307a;--red:#b3162b;--snow:#fff8ee;--ink:#2a0f14;--gold:#ffd057}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--red);color:var(--snow);font:17px/1.65 "PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"ZCOOL QingKe HuangYou","PingFang SC","Microsoft YaHei",sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,6vw,48px)}p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.in{max-width:1080px;margin:auto;padding:clamp(40px,7vw,80px) max(5vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.hero{position:relative;overflow:hidden;background:linear-gradient(90deg,var(--blue) 50%,var(--red) 50%)}
+.top{position:relative;z-index:2;text-align:center;padding:clamp(28px,5vw,56px) 16px 8px}
+.top h1{font-size:clamp(40px,9vw,76px)}
+.top p{margin-top:12px;text-shadow:0 1px 6px #0006}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;z-index:2}
+.half{border:0;background:none;padding:0;display:block;width:100%;text-align:center}
+.half svg{display:block;width:100%;height:auto;max-height:560px}
+.lid{transition:transform .7s cubic-bezier(.2,1.5,.5,1);transform-box:fill-box;transform-origin:50% 50%}
+.half:hover .lid{transform:rotate(5deg)}
+.out{opacity:0;transform:translateY(70px) scale(.4);transform-box:fill-box;transform-origin:50% 100%;transition:.6s cubic-bezier(.2,1.4,.5,1) .15s}
+.open .lid,.open:hover .lid{transform:translate(100px,62px) rotate(70deg)}#g2.open .lid,#g2.open:hover .lid{transform:translate(-100px,62px) rotate(-70deg)}
+.open .out{opacity:1;transform:translateY(36px)}
+.fire{animation:f .25s infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes f{to{transform:scaleY(1.25)}}
+.lamp circle{animation:b 1.6s infinite alternate}.lamp circle:nth-child(even){animation-delay:.8s}
+@keyframes b{to{opacity:.3}}
+.cta{background:var(--snow);color:var(--ink);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;z-index:2;text-align:center;padding:6px 8px 26px;gap:8px;margin-top:-2px}
+.cta b{display:block;font-size:clamp(17px,3.4vw,24px);line-height:1.3}
+.cta span{font-size:15px;color:#6b474c}
+#snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;z-index:1;animation:s linear infinite}
+@keyframes s{to{transform:translate(40px,900px)}}
+</style>
+<header class="hero"><div id="snow" aria-hidden="true"></div>
+<div class="top"><h1>今年有两位圣诞老人</h1><p>一位造火箭，一位盖楼。点礼盒，拆礼物。</p></div>
+<div class="two">
+<button class="half" id="g1" aria-expanded="false" aria-label="拆开火箭老板的礼物：两股股票">
+<svg viewBox="0 0 400 440" preserveAspectRatio="xMidYMax slice">
+<circle cx="70" cy="80" r="34" fill="#ffe9ae"/><circle cx="84" cy="72" r="30" fill="#15307a"/>
+<g fill="#fff"><circle cx="160" cy="40" r="2.5"/><circle cx="330" cy="60" r="3"/><circle cx="360" cy="170" r="2"/><circle cx="40" cy="190" r="2.5"/><circle cx="120" cy="140" r="2"/></g>
+<path d="M0 330Q110 270 230 320T400 300V440H0Z" fill="#8fa8e6"/>
+<g transform="translate(262 30)"><path class="fire" d="M-20 236Q-26 290 0 312Q26 290 20 236Z" fill="#ff8a3c"/><path class="fire" d="M-10 236Q-12 268 0 284Q12 268 10 236Z" fill="#ffd057"/>
+<path d="M-34 180L-66 240L-30 226Z M34 180L66 240L30 226Z" fill="#c9202f"/>
+<path d="M0 26C44 70 42 160 30 238H-30C-42 160-44 70 0 26Z" fill="#fff"/><path d="M0 26C44 70 42 160 30 238H8C22 160 22 80 0 26Z" fill="#cdd6ee"/>
+<circle cy="120" r="21" fill="#c9202f"/><circle cy="120" r="15" fill="#7fc4ef"/><path d="M-11 114Q-6 106 3 107" stroke="#fff" stroke-width="3" fill="none"/>
+<path d="M-27 66Q-20 20 34-2Q22 26 27 66Z" fill="#e0283a"/><path d="M12 66Q18 24 34-2Q22 26 27 66Z" fill="#a8162a"/><rect x="-34" y="58" width="68" height="17" rx="8.500" fill="#fff"/><circle cx="36" cy="-2" r="10" fill="#fff"/></g>
+<path d="M0 372Q120 338 240 366T400 352V440H0Z" fill="#fff8ee"/>
+<ellipse cx="128" cy="414" rx="88" ry="10" fill="#d9dcec"/>
+<g class="out"><rect x="70" y="196" width="116" height="78" rx="5" fill="#fff8ee"/><rect x="76" y="202" width="104" height="66" rx="3" fill="none" stroke="#15307a" stroke-width="2"/><text x="128" y="248" text-anchor="middle" font-size="36" font-weight="800" fill="#15307a">2 股</text></g>
+<rect x="60" y="320" width="136" height="92" fill="#ffd057"/><rect x="160" y="320" width="36" height="92" fill="#e2a92c"/><rect x="116" y="320" width="24" height="92" fill="#c9202f"/>
+<g class="lid"><path d="M128 292C96 250 74 280 128 292C160 250 182 280 128 292Z" fill="#e0283a" stroke="#a8162a" stroke-width="5"/><rect x="50" y="292" width="156" height="32" rx="3" fill="#ffde86"/><rect x="116" y="292" width="24" height="32" fill="#e0283a"/></g>
+</svg></button>
+<button class="half" id="g2" aria-expanded="false" aria-label="拆开地产老板的礼物：一张欠条">
+<svg viewBox="0 0 400 440" preserveAspectRatio="xMidYMax slice">
+<path d="M0 300Q130 330 250 296T400 330V440H0Z" fill="#e58a8f"/>
+<g stroke="#ffd057" stroke-width="5" fill="none"><path d="M62 370V44M20 62H330M62 44L20 62M62 44L230 62"/><path d="M290 62V104" stroke-width="2"/></g><rect x="6" y="62" width="30" height="22" fill="#7d0c1d"/>
+<path d="M290 104q-9 10 0 16t6-8" stroke="#ffd057" stroke-width="4" fill="none"/>
+<g><rect x="110" y="140" width="150" height="240" fill="#c9b8ae"/><rect x="222" y="140" width="38" height="240" fill="#9c887e"/>
+<g fill="#4f1a22" id="win"></g>
+<g stroke="#5d4a44" stroke-width="4"><path d="M118 140V112M142 140V104M166 140V116M190 140V100M214 140V110M250 140V106"/></g></g>
+<path d="M110 160Q148 196 185 160T260 160M110 244Q148 280 185 244T260 244" stroke="#3b1218" stroke-width="2" fill="none"/>
+<g class="lamp"><circle cx="128" cy="173" r="6" fill="#ffd057"/><circle cx="148" cy="178" r="6" fill="#7fe0ff"/><circle cx="168" cy="173" r="6" fill="#ff6a5e"/><circle cx="204" cy="150" r="6" fill="#ffd057"/><circle cx="224" cy="144" r="6" fill="#7fe0ff"/><circle cx="128" cy="257" r="6" fill="#7fe0ff"/><circle cx="148" cy="262" r="6" fill="#ff6a5e"/><circle cx="168" cy="257" r="6" fill="#ffd057"/><circle cx="224" cy="228" r="6" fill="#ff6a5e"/></g>
+<path d="M0 352Q160 372 270 350T400 372V440H0Z" fill="#fff8ee"/>
+<ellipse cx="284" cy="414" rx="88" ry="10" fill="#ecd6d2"/>
+<g class="out"><path d="M222 178H338V276l-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7-10-7Z" fill="#fff8ee"/><text x="280" y="212" text-anchor="middle" font-size="26" font-weight="800" fill="#b3162b">欠 条</text><text x="280" y="244" text-anchor="middle" font-size="21" font-weight="800" fill="#2a0f14">−17 万元</text></g>
+<rect x="216" y="320" width="136" height="92" fill="#3d4a5c"/><rect x="316" y="320" width="36" height="92" fill="#293443"/><rect x="272" y="320" width="24" height="92" fill="#ffd057"/>
+<g class="lid"><path d="M284 292C252 250 230 280 284 292C316 250 338 280 284 292Z" fill="#ffd057" stroke="#e2a92c" stroke-width="5"/><rect x="206" y="292" width="156" height="32" rx="3" fill="#53637a"/><rect x="272" y="292" width="24" height="32" fill="#ffd057"/></g>
+</svg></button></div>
+<div class="cta"><div><b>火箭老板</b><span>送给美国小朋友</span></div><div><b>地产老板</b><span>送给中国小朋友</span></div></div>
+</header>
+
+<style>
+.gifts{background:var(--snow);color:var(--ink)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:32px;align-items:stretch}
+.cert{padding:28px 24px;position:relative;display:flex;flex-direction:column;gap:12px}
+.stock{background:#fff;border:3px double var(--blue);outline:8px solid #dbe3fa;color:#12275f;margin:8px}
+.iou{background:#ffe9a8;box-shadow:0 14px 28px #7a4a1a33;transform:rotate(-1.2deg);margin:8px}
+.big{font-size:clamp(60px,13vw,92px);line-height:1}
+.iou .big{color:var(--red);font-size:clamp(44px,10vw,68px)}
+.cert h3{font-size:26px}
+.stamp{position:absolute;right:18px;top:22px;border:3px solid var(--red);color:var(--red);padding:3px 10px;transform:rotate(11deg);font-weight:700;border-radius:4px}
+.cert button{margin-top:auto;min-height:48px;border:0;background:var(--red);color:#fff;font-weight:700;border-radius:6px;padding:8px 20px;align-self:start}
+.cert button:hover{background:#8d0f20}
+#item{min-height:5em}
+</style>
+<section class="gifts"><div class="in"><h2>袜子里到底装了什么</h2>
+<div class="pair">
+<article class="cert stock"><h3>火星快递公司 普通股</h3><div class="big">贰股</div><p>持有人：每一位美国小朋友。可以留着上大学，也可以留着去火星。</p><p>附赠：一张发射观礼票，一顶太大的头盔。</p></article>
+<article class="cert iou"><span class="stamp">概不退换</span><h3>大饼地产 欠条</h3><div class="big">−170,000 元</div><p id="item" aria-live="polite"></p><button id="next">再抽一张欠条</button></article>
+</div></div></section>
+
+<style>
+.years{background:var(--blue)}
+.yr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;padding:24px 0;border-top:2px solid #ffffff40}
+.yr h3{grid-column:1/-1;font-size:26px;color:var(--gold)}
+.yr b{display:block;font-size:clamp(20px,4.4vw,32px);line-height:1.25}
+.yr p{font-size:16px}
+.end{text-align:center}.end h2{margin-bottom:18px}
+.end button{min-height:50px;border:0;border-radius:6px;background:var(--gold);color:var(--ink);font-weight:700;padding:8px 26px;margin-top:26px}
+footer{background:#7d0c1d;font-size:14px}footer .in{padding-block:22px}
+</style>
+<section class="years"><div class="in"><h2>两份礼物都会长大</h2><div id="yrs" style="margin-top:28px"></div></div></section>
+<section class="end"><div class="in"><h2>大人欠的账，<br>不该塞进小孩的袜子</h2><p>祝所有小朋友圣诞快乐，无债一身轻。</p><button id="again">重新包好，再拆一次</button></div></section>
+<footer><div class="in">讽刺作品。人物、公司和金额均为虚构，没有任何股票可以领取，也没有任何债务需要偿还。</div></footer>
+
+<script>{
+const $=i=>document.getElementById(i);
+let w='';for(let r=0;r<5;r++)for(let c=0;c<4;c++)w+=`<rect x="${120+c*35}" y="${188+r*38-(r?0:4)}" width="20" height="22"/>`;$('win').innerHTML=w;
+$('snow').innerHTML=Array.from({length:36},()=>{const s=3+Math.random()*6;return `<i style="left:${Math.random()*100}%;width:${s}px;height:${s}px;opacity:${.4+Math.random()*.6};animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*16}s"></i>`}).join('');
+for(const g of ['g1','g2'])$(g).onclick=()=>$(g).setAttribute('aria-expanded',$(g).classList.toggle('open'));
+const items=['你分到了 3 号楼的一口电梯井。电梯另算。','你分到了一套精装房。精装在效果图里，房在图纸里。','你分到了一张商业汇票，到期日是你上幼儿园那年。','你分到了小区人工湖的一半。目前是个坑，下雨时是湖。','你分到了一份年化 12% 的理财。12% 是真的，本金不是。','你分到了售楼处的沙盘。这是整个项目唯一竣工的部分。','你分到了包工头张叔叔的三年工钱，是你欠他的那种。'];
+let n=0;const show=()=>$('item').textContent=items[n%items.length];show();
+$('next').onclick=()=>{n++;show()};
+$('yrs').innerHTML=[['2026 年，圣诞节早上','2 股','贴在冰箱上','欠 170,000 元','也贴在冰箱上'],['2031 年，按年息 5% 算','拆成 10 股','够买一辆好自行车','欠 216,968 元','自行车已被抵押'],['2036 年，长大成人','去火星实习','公司包一趟单程票','欠 276,912 元','楼还差最后一层']].map(y=>`<div class="yr"><h3>${y[0]}</h3><div><b>${y[1]}</b><p>${y[2]}</p></div><div><b>${y[3]}</b><p>${y[4]}</p></div></div>`).join('');
+$('again').onclick=()=>{for(const g of ['g1','g2']){$(g).classList.remove('open');$(g).setAttribute('aria-expanded',false)}scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+}</script>
+</body></html>
